@@ -69,3 +69,12 @@ for await event in socket.events {
 - Content types supported by the API: `text`, `image`, `gif`, `link`; emoji are unicode in text + emoji reactions.
 - The drop-in views render with SwiftUI only (no UIKit deps) and build for iOS 17+.
 - Request-body field names for `createGroupDM` / `markRead` and the image-upload multipart field are marked `// NOTE: verify` — confirm against the live API during integration.
+
+## Changelog
+### 0.1.2
+- **Fix: reactions now render.** `ChatViewModel` handles `reactionAdded` / `reactionRemoved` socket events and updates the target message's `reactions` (previously these events were dropped, so reactions never appeared).
+- **Fix: `toggleReaction` is now optimistic** — the pill appears/disappears instantly and rolls back if the request fails. The echoed socket event is idempotent, so no double-counting.
+- **Fix: `ReactionSummary` now has a `public init`** — host apps can construct/mutate summaries locally instead of refetching the whole channel after every reaction.
+
+### 0.1.0 / 0.1.1
+- Initial release: themeable drop-in chat UI + headless client/socket, token-provider auth.

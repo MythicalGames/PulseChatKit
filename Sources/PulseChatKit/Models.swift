@@ -99,6 +99,15 @@ public struct ReactionSummary: Codable, Sendable, Identifiable {
         case emoji, count, users
         case userReacted = "user_reacted"
     }
+
+    /// Public memberwise initializer so host apps can build/mutate summaries
+    /// locally (e.g. optimistic reaction updates) without refetching the channel.
+    public init(emoji: String, count: Int, users: [String], userReacted: Bool) {
+        self.emoji = emoji
+        self.count = count
+        self.users = users
+        self.userReacted = userReacted
+    }
 }
 
 public struct ReactionEvent: Codable, Sendable {

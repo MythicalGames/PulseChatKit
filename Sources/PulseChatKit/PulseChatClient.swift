@@ -30,12 +30,9 @@ public final class PulseChatClient: Sendable {
         try await getData(endpoints.readStatus(channelID), as: [ReadStatus].self)
     }
 
-    /// Create a group DM. Returns the new channel id.
-    public func createGroupDM(memberIDs: [String], name: String? = nil) async throws -> String {
-        // NOTE: request body field names to verify against the live API.
-        var body: [String: Any] = ["member_ids": memberIDs]
-        if let name { body["name"] = name }
-        let resp = try await sendData(endpoints.createGroupDM, method: "POST", json: body, as: CreateGroupDMResponse.self)
+    /// Create a group DM (1–9 members besides the creator). Returns the new channel id.
+    public func createGroupDM(memberIDs: [String]) async throws -> String {
+        let resp = try await sendData(endpoints.createGroupDM, method: "POST", json: ["member_ids": memberIDs], as: CreateGroupDMResponse.self)
         return resp.channelID
     }
 
@@ -54,10 +51,9 @@ public final class PulseChatClient: Sendable {
         return try await sendData(endpoints.sendMessage(channelID), method: "POST", json: body, as: Message.self)
     }
 
-    public func markRead(channelID: String, messageID: String? = nil) async throws {
-        var body: [String: Any] = [:]
-        if let messageID { body["message_id"] = messageID } // NOTE: verify field name
-        _ = try await sendRaw(endpoints.read(channelID), method: "POST", json: body)
+    /// Mark the channel read up to `messageID` (required by the API).
+    public func markRead(channelID: String, messageID: String) async throws {
+        _ = try await sendRaw(endpoints.read(channelID), method: "POST", json: ["message_id": messageID])
     }
 
     // MARK: - Reactions
@@ -82,7 +78,7 @@ public final class PulseChatClient: Sendable {
         req.httpMethod = "POST"
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         var body = Data()
-        let field = "file" // NOTE: verify the multipart field name against the upload handler
+        let field = "file"
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
         body.append("Content-Disposition: form-data; name=\"\(field)\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
         body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)

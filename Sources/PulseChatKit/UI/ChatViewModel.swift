@@ -68,6 +68,11 @@ public final class ChatViewModel {
     public func toggleReaction(messageID: String, emoji: String) async {
         guard let idx = messages.firstIndex(where: { $0.id == messageID }) else { return }
         let mine = messages[idx].reactions?.first(where: { $0.emoji == emoji })?.userReacted ?? false
+
+        // Optimistic update so the pill appears/disappears instantly. The socket
+        // echo of our own event is idempotent (see applyReaction), and we roll
+        // back here if the REST call fails.
+        applyReaction(messageID: messageID, emoji: emoji, userID: currentUserID, handle: nil, added: !mine)
         do {
             if mine {
                 try await client.removeReaction(channelID: channelID, messageID: messageID, emoji: emoji)
@@ -75,6 +80,7 @@ public final class ChatViewModel {
                 try await client.addReaction(channelID: channelID, messageID: messageID, emoji: emoji)
             }
         } catch {
+            applyReaction(messageID: messageID, emoji: emoji, userID: currentUserID, handle: nil, added: mine)
             errorText = "\(error)"
         }
     }
@@ -85,9 +91,27 @@ public final class ChatViewModel {
             append(m)
         case .messageUpdated(let m) where m.channelID == channelID:
             if let idx = messages.firstIndex(where: { $0.id == m.id }) { messages[idx] = m }
+        case .reactionAdded(let r):
+            applyReaction(messageID: r.messageID, emoji: r.emoji, userID: r.userID, handle: r.handle, added: true)
+        case .reactionRemoved(let r):
+            applyReaction(messageID: r.messageID, emoji: r.emoji, userID: r.userID, handle: r.handle, added: false)
         default:
             break
         }
+    }
+
+    /// Applies a single reaction add/remove to the target message's `reactions`.
+    /// Delegates to the pure `ReactionReducer` (see it for idempotency semantics).
+    private func applyReaction(messageID: String, emoji: String, userID: String, handle: String?, added: Bool) {
+        messages = ReactionReducer.apply(
+            to: messages,
+            messageID: messageID,
+            emoji: emoji,
+            userID: userID,
+            handle: handle,
+            currentUserID: currentUserID,
+            added: added
+        )
     }
 
     private func append(_ message: Message) {
